@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>大回転スキー｜木と岩と動物をよける無料スキーゲーム</title>
+<meta name="description" content="大回転のように旗門をくぐりながら、木・岩・横切る動物をよけて滑る無料ブラウザゲーム。500mごとに障害物が増え、岩は200mごとに増えていきます。PC・スマホ対応、インストール不要で遊べます。">
+<link rel="canonical" href="https://itsukiaida.github.io/daikaiten-ski/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#0d2b45">
+<meta name="google-site-verification" content="fKrBuff_rTne9gJJHi83a1yGWmYiQ3_LFzbGBx9xjL0">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="大回転スキー">
+<meta property="og:title" content="大回転スキー｜旗門をくぐって滑ろう">
+<meta property="og:description" content="木と岩と、横切るきつね・うさぎ・鹿・熊をよけて、旗門を通る無料スキーゲーム。何メートルまで行けるかな。">
+<meta property="og:url" content="https://itsukiaida.github.io/daikaiten-ski/">
+<meta property="og:image" content="https://itsukiaida.github.io/daikaiten-ski/ski-ogp_20261218.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"VideoGame","name":"大回転スキー",
+"description":"旗門をくぐりながら木・岩・動物をよけて滑る無料ブラウザゲームです。",
+"url":"https://itsukiaida.github.io/daikaiten-ski/","applicationCategory":"Game",
+"operatingSystem":"Web browser","offers":{"@type":"Offer","price":"0","priceCurrency":"JPY"},
+"author":{"@type":"Person","name":"相田樹"}}
+</script>
+
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body {
+    font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
+    background:linear-gradient(180deg,#0d2b45 0%,#16456e 100%);
+    color:#fff; overflow:hidden; height:100dvh;
+    display:flex; flex-direction:column; align-items:center;
+  }
+  #hud {
+    width:100%; max-width:520px; padding:10px 16px 4px;
+    display:flex; justify-content:space-between; align-items:baseline;
+  }
+  #hud .title { font-size:20px; font-weight:800; letter-spacing:.08em; }
+  #hud .ver { font-size:12px; opacity:.75; }
+  #hud .score { font-size:18px; font-weight:700; text-align:right; }
+  #hud .score small { display:block; font-size:11px; font-weight:400; opacity:.8; }
+  #wrap { flex:1; width:100%; max-width:520px; padding:4px 10px 0; display:flex; }
+  canvas {
+    flex:1; width:100%; border-radius:14px;
+    background:linear-gradient(180deg,#eaf4fc 0%,#ffffff 55%,#dceefb 100%);
+    box-shadow:0 8px 30px rgba(0,0,0,.35);
+    touch-action:none;
+  }
+  #msg {
+    min-height:30px; padding:6px 12px 0; font-size:16px; font-weight:700; text-align:center;
+  }
+  #controls {
+    width:100%; max-width:520px; padding:4px 16px 44px;
+    display:flex; gap:12px; justify-content:center; align-items:center;
+  }
+  button {
+    font-family:inherit; font-size:17px; font-weight:700; color:#0d2b45;
+    background:#ffd34d; border:none; border-radius:999px;
+    padding:12px 26px; cursor:pointer; box-shadow:0 4px 0 #c79a1d;
+  }
+  button:active { transform:translateY(3px); box-shadow:0 1px 0 #c79a1d; }
+  .hint { font-size:13px; opacity:.85; }
+</style>
+</head>
+<body>
+  <div id="hud">
+    <div><span class="title">⛷ 大回転スキー</span> <span class="ver">v0.16</span> <span class="ver" id="modeLabel"></span></div>
+    <div class="score"><span id="dist">0</span>m<small>ゲート <span id="gates">0</span> ／ ベスト <span id="best">0</span>m</small></div>
+  </div>
+  <div id="wrap"><canvas id="cv"></canvas></div>
+  <div id="msg">画面をなぞって左右に滑ろう。旗門を通るとボーナス！</div>
+  <div id="controls">
+    <button id="startBtn">スタート</button>
+    <button id="musicBtn" style="background:#bfe3ff;box-shadow:0 4px 0 #7fb2dd;">音楽：ON</button>
+    <span class="hint">ドラッグ／←→キーでもOK</span>
+    <button id="copyBtn" style="background:#d7f0d0;box-shadow:0 4px 0 #8fbf82;display:none;">結果をコピー</button>
+  </div>
+
+<script>
+"use strict";
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const msgEl = document.getElementById('msg');
+const distEl = document.getElementById('dist');
+const gatesEl = document.getElementById('gates');
+const bestEl = document.getElementById('best');
+const startBtn = document.getElementById('startBtn');
+
+let W = 0, H = 0, DPR = 1;
+function resize() {
+  const r = cv.getBoundingClientRect();
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = r.width; H = r.height;
+  cv.width = W * DPR; cv.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+window.addEventListener('resize', resize);
+
+
+// PCブラウザかスマホかを自動判定（マウス操作できる環境ならPC）
+const IS_PC = window.matchMedia('(pointer: fine)').matches;
+const SPEED_FACTOR = IS_PC ? 0.5 : 1.0; // PCではスマホの半分
+
+const S = {
+  running:false, over:false,
+  x:0.5, vx:0, targetX:null, keys:{},
+  speed:0, dist:0, gates:0, best:+(localStorage.getItem('ski-best')||0),
+  obstacles:[], gateList:[], tracks:[], snow:[], animals:[],
+  spawnT:0, gateT:0, gateSide:1, t:0, last:0, shake:0, animalT:5, level:0
+};
+bestEl.textContent = S.best;
+document.getElementById('modeLabel').textContent = IS_PC ? '（PCモード・ゆっくり）' : '（スマホモード）';
+
+for (let i=0;i<70;i++) S.snow.push({x:Math.random(),y:Math.random(),r:1+Math.random()*2.2,v:.02+Math.random()*.05});
+
+function reset() {
+  S.x=0.5; S.vx=0; S.targetX=null;
+  S.speed=0.22*SPEED_FACTOR; S.dist=0; S.gates=0;
+  S.obstacles=[]; S.gateList=[]; S.tracks=[]; S.animals=[]; S.animalT=4+Math.random()*4; S.level=0;
+  S.spawnT=0.6; S.gateT=1.2; S.gateSide=1; S.t=0; S.shake=0;
+  S.over=false;
+}
+
+function start() {
+  reset();
+  S.running=true;
+  startBtn.textContent='もう一度';
+  msgEl.textContent='木と岩をよけて、旗門を通ろう！';
+  Music.start();
+  document.getElementById('copyBtn').style.display='none';
+}
+
+function gameOver(kind) {
+  S.running=false; S.over=true; S.shake=14;
+  Music.stop(); Music.crash();
+  document.getElementById('copyBtn').style.display='';
+  const d = Math.floor(S.dist);
+  if (d > S.best) { S.best=d; localStorage.setItem('ski-best', d); bestEl.textContent=d; }
+  const names={tree:'🌲 木にぶつかった！',rock:'🪨 岩にぶつかった！',
+    fox:'🦊 きつねにぶつかった！',rabbit:'🐰 うさぎにぶつかった！',
+    bear:'🐻 熊にぶつかった！',deer:'🦌 鹿にぶつかった！'};
+  msgEl.textContent = (names[kind]||'ぶつかった！')
+    + ' ' + d + 'm、ゲート' + S.gates + 'つ通過。';
+}
+
+function spawnObstacle() {
+  // 岩は最初はなく、200mごとに同時に出る上限が1つずつ増える
+  const rockCap = Math.floor(S.dist/200);
+  const rockNow = S.obstacles.filter(o=>o.kind==='rock').length;
+  const kinds = rockNow < rockCap ? ['tree','tree','tree','rock','rock'] : ['tree'];
+  // 旗門の通り道には障害物を置かない（旗門が画面上部にある間、その幅＋余白を避ける）
+  let x = 0.06+Math.random()*0.88;
+  for (let tries=0; tries<12; tries++) {
+    const blocked = S.gateList.some(g => g.y < 0.35 && Math.abs(x - g.x) < g.w/2 + 0.09);
+    if (!blocked) break;
+    x = 0.06+Math.random()*0.88;
+  }
+  if (S.gateList.some(g => g.y < 0.35 && Math.abs(x - g.x) < g.w/2 + 0.09)) return;
+  S.obstacles.push({
+    x:x, y:-0.08,
+    kind:kinds[Math.floor(Math.random()*kinds.length)],
+    s:0.8+Math.random()*0.5
+  });
+}
+function spawnGate() {
+  // 大回転らしく、旗門は左右交互に振る
+  S.gateSide *= -1;
+  const cx = 0.5 + S.gateSide*(0.13+Math.random()*0.15);
+  // 旗門の通り道に先にいた障害物も取り除く
+  S.obstacles = S.obstacles.filter(o => !(o.y < 0.25 && Math.abs(o.x - cx) < 0.17/2 + 0.09));
+  S.gateList.push({x:cx, y:-0.08, w:0.17, passed:false, color:S.gates%2? '#1e6fd9':'#e23b3b'});
+}
+
+function update(dt) {
+  S.t += dt;
+  // 雪
+  for (const f of S.snow) { f.y += f.v*dt*3; f.x += Math.sin(S.t*2+f.r*9)*0.0006; if(f.y>1.02){f.y=-0.02;f.x=Math.random();} }
+  if (!S.running) return;
+
+  S.speed = Math.min(IS_PC?0.62:0.55, 0.22 + S.dist/(IS_PC?1400:1800)) * SPEED_FACTOR;
+  S.dist += (S.speed / SPEED_FACTOR) * dt * 48;
+  const lv = Math.floor(S.dist/500);
+  if (lv > S.level) {
+    S.level = lv;
+    msgEl.textContent = '🏔 ' + (lv*500) + 'm突破！障害物と動物が増えるよ';
+  }
+
+  // 操作：ドラッグ目標へ寄る／キー
+  if (S.targetX !== null) {
+    const dx = S.targetX - S.x;
+    S.vx = dx * 9;
+  } else {
+    const dir = (S.keys.ArrowRight?1:0) - (S.keys.ArrowLeft?1:0);
+    S.vx += (dir*1.15 - S.vx) * Math.min(1, dt*7);
+  }
+  S.x += S.vx * dt;
+  S.x = Math.max(0.045, Math.min(0.955, S.x));
+
+  // シュプール
+  S.tracks.push({x:S.x, y:0.80});
+  if (S.tracks.length>90) S.tracks.shift();
+  for (const tr of S.tracks) tr.y += S.speed*dt*1.55;
+  S.tracks = S.tracks.filter(tr=>tr.y<1.05);
+
+  // 出現
+  S.spawnT -= dt;
+  if (S.spawnT<=0) { spawnObstacle(); S.spawnT = Math.max(0.20, (1.0 - S.dist/2200) / (1 + S.level*0.45)) * (0.7+Math.random()*0.7) / SPEED_FACTOR; }
+  S.gateT -= dt;
+  if (S.gateT<=0) { spawnGate(); S.gateT = (2.1 + Math.random()*0.7) / SPEED_FACTOR; }
+
+  // 動物が横切る
+  S.animalT -= dt;
+  if (S.animalT<=0) {
+    const kinds=['fox','rabbit','deer','bear'];
+    const kind=kinds[Math.floor(Math.random()*kinds.length)];
+    const dir=Math.random()<0.5?1:-1;
+    const base={fox:0.16,rabbit:0.20,deer:0.13,bear:0.10}[kind];
+    S.animals.push({kind:kind, dir:dir, x:dir>0?-0.08:1.08,
+      y:-0.08, vx:dir*base*(0.85+Math.random()*0.4)*SPEED_FACTOR, ph:Math.random()*9});
+    S.animalT = Math.max(2.2, (6+Math.random()*6) / (1 + S.level*0.35)) / SPEED_FACTOR;
+  }
+  const py = 0.80; // プレイヤーの縦位置（割合）
+  for (const a of S.animals) {
+    a.x += a.vx*dt;
+    a.y += S.speed*dt*1.55;
+    a.ph += dt*10;
+    const r={fox:0.045,rabbit:0.035,deer:0.055,bear:0.06}[a.kind];
+    if (Math.abs(a.x-S.x)<r && Math.abs(a.y-py)<0.035) { gameOver(a.kind); return; }
+  }
+  S.animals=S.animals.filter(a=>a.x>-0.15&&a.x<1.15&&a.y<1.1);
+  for (const o of S.obstacles) {
+    o.y += S.speed*dt*1.55;
+    const dx = Math.abs(o.x - S.x), dy = Math.abs(o.y - py);
+    const hitR = (o.kind==='tree'?0.045:0.05)*o.s;
+    if (dx < hitR && dy < 0.035) { gameOver(o.kind); return; }
+  }
+  S.obstacles = S.obstacles.filter(o=>o.y<1.1);
+
+  for (const g of S.gateList) {
+    const prevY = g.y;
+    g.y += S.speed*dt*1.55;
+    if (!g.passed && prevY < py && g.y >= py) {
+      g.passed = true;
+      if (Math.abs(S.x - g.x) < g.w/2) {
+        S.gates++; S.dist += 15;
+        msgEl.textContent = '🚩 旗門クリア！ +15m（' + S.gates + 'つ目）';
+        Music.fanfare();
+      } else {
+        msgEl.textContent = '旗門を外した… 次は通ろう';
+      }
+    }
+  }
+  S.gateList = S.gateList.filter(g=>g.y<1.1);
+
+  distEl.textContent = Math.floor(S.dist);
+  gatesEl.textContent = S.gates;
+}
+
+function drawTree(x,y,s){
+  ctx.save(); ctx.translate(x,y); ctx.scale(s,s);
+  // 影
+  ctx.fillStyle='rgba(90,140,190,.28)';
+  ctx.beginPath(); ctx.ellipse(10,14,24,7,0.25,0,Math.PI*2); ctx.fill();
+  // 幹（樹皮の縦筋つき）
+  const trunk=ctx.createLinearGradient(-5,0,5,0);
+  trunk.addColorStop(0,'#5a3a1e'); trunk.addColorStop(.5,'#8a5a30'); trunk.addColorStop(1,'#4c2f16');
+  ctx.fillStyle=trunk;
+  ctx.beginPath(); ctx.moveTo(-4.5,14); ctx.lineTo(-3,-8); ctx.lineTo(3,-8); ctx.lineTo(4.5,14); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle='rgba(40,22,8,.5)'; ctx.lineWidth=1;
+  for (const lx of [-2,0.5,2.5]) { ctx.beginPath(); ctx.moveTo(lx,12); ctx.lineTo(lx*0.7,-6); ctx.stroke(); }
+  // 枝葉：段ごとにギザギザの輪郭で重ねる
+  const layers=[
+    {top:-16,w:40,h:26,c1:'#14532f',c2:'#1f7a45'},
+    {top:-32,w:33,h:24,c1:'#175c36',c2:'#248a4f'},
+    {top:-47,w:25,h:22,c1:'#1a663c',c2:'#2b9a59'},
+    {top:-60,w:16,h:18,c1:'#1f7042',c2:'#33a863'}
+  ];
+  for (const L of layers) {
+    const g=ctx.createLinearGradient(-L.w/2,0,L.w/2,0);
+    g.addColorStop(0,L.c1); g.addColorStop(.55,L.c2); g.addColorStop(1,L.c1);
+    ctx.fillStyle=g;
+    ctx.beginPath();
+    ctx.moveTo(0,L.top);
+    const steps=5;
+    for (let i=1;i<=steps;i++){
+      const t=i/steps;
+      ctx.lineTo((L.w/2)*t, L.top+L.h*t-3);
+      ctx.lineTo((L.w/2)*(t-0.09), L.top+L.h*t+2.5);
+    }
+    ctx.lineTo(0,L.top+L.h-2);
+    for (let i=steps;i>=1;i--){
+      const t=i/steps;
+      ctx.lineTo(-(L.w/2)*(t-0.09), L.top+L.h*t+2.5);
+      ctx.lineTo(-(L.w/2)*t, L.top+L.h*t-3);
+    }
+    ctx.closePath(); ctx.fill();
+    // 枝先の雪
+    ctx.fillStyle='rgba(255,255,255,.75)';
+    for (const sx of [-0.32,0,0.3]) {
+      ctx.beginPath();
+      ctx.ellipse(sx*L.w, L.top+L.h*(0.45+Math.abs(sx)*0.7), L.w*0.13, 2.6, sx*0.6, 0, Math.PI*2);
+      ctx.fill();
+    }
+  }
+  // てっぺんの雪
+  ctx.fillStyle='rgba(255,255,255,.95)';
+  ctx.beginPath(); ctx.ellipse(0,-58,5.5,3,0,0,Math.PI*2); ctx.fill();
+  ctx.restore();
+}
+function drawRock(x,y,s){
+  ctx.save(); ctx.translate(x,y); ctx.scale(s,s);
+  // 影
+  ctx.fillStyle='rgba(90,140,190,.28)';
+  ctx.beginPath(); ctx.ellipse(8,13,25,7,0.2,0,Math.PI*2); ctx.fill();
+  // 本体：面ごとに明暗をつける
+  const faces=[
+    {pts:[[-22,10],[-16,-6],[-6,-4],[-8,11]], c:'#6e7885'},
+    {pts:[[-16,-6],[-4,-17],[6,-13],[-6,-4]], c:'#9aa5b1'},
+    {pts:[[-6,-4],[6,-13],[16,-7],[12,4],[0,7]], c:'#7e8894'},
+    {pts:[[16,-7],[23,4],[15,11],[12,4]], c:'#5d6672'},
+    {pts:[[-8,11],[-6,-4],[0,7],[12,4],[15,11]], c:'#868f9a'}
+  ];
+  for (const f of faces) {
+    ctx.fillStyle=f.c;
+    ctx.beginPath();
+    f.pts.forEach((pt,i)=> i?ctx.lineTo(pt[0],pt[1]):ctx.moveTo(pt[0],pt[1]));
+    ctx.closePath(); ctx.fill();
+  }
+  // 稜線
+  ctx.strokeStyle='rgba(45,55,68,.45)'; ctx.lineWidth=1.1;
+  ctx.beginPath();
+  ctx.moveTo(-16,-6); ctx.lineTo(-6,-4); ctx.lineTo(6,-13);
+  ctx.moveTo(-6,-4); ctx.lineTo(0,7); ctx.lineTo(12,4); ctx.lineTo(16,-7);
+  ctx.stroke();
+  // ひび
+  ctx.strokeStyle='rgba(45,55,68,.35)'; ctx.lineWidth=0.9;
+  ctx.beginPath(); ctx.moveTo(-12,2); ctx.lineTo(-9,6); ctx.lineTo(-11,9); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(8,-2); ctx.lineTo(10,2); ctx.stroke();
+  // 上面の雪（少し垂れる）
+  ctx.fillStyle='rgba(255,255,255,.96)';
+  ctx.beginPath();
+  ctx.moveTo(-16,-6); ctx.lineTo(-4,-17); ctx.lineTo(6,-13); ctx.lineTo(13,-8);
+  ctx.quadraticCurveTo(6,-5,0,-7);
+  ctx.quadraticCurveTo(-8,-9,-16,-6);
+  ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(-9,-3.5,4.5,2.2,0.3,0,Math.PI*2); ctx.fill();
+  ctx.restore();
+}
+function drawGate(g){
+  const x=g.x*W, y=g.y*H, half=g.w*W/2;
+  for (const sx of [x-half, x+half]) {
+    ctx.strokeStyle=g.color; ctx.lineWidth=4; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(sx,y+16); ctx.lineTo(sx,y-26); ctx.stroke();
+    ctx.fillStyle=g.color;
+    ctx.beginPath(); ctx.moveTo(sx,y-26); ctx.lineTo(sx+(sx<x?14:-14),y-19); ctx.lineTo(sx,y-12); ctx.closePath(); ctx.fill();
+  }
+  ctx.fillStyle='rgba(20,60,110,.10)';
+  ctx.fillRect(x-half, y-2, half*2, 5);
+}
+
+function drawAnimal(a){
+  const x=a.x*W, y=a.y*H;
+  const hop = a.kind==='rabbit' ? Math.abs(Math.sin(a.ph))*7 : Math.sin(a.ph)*2;
+  ctx.save(); ctx.translate(x,y-hop); ctx.scale(a.dir,1);
+  ctx.fillStyle='rgba(90,140,190,.25)';
+  ctx.beginPath(); ctx.ellipse(0,13+hop,20,5,0,0,Math.PI*2); ctx.fill();
+  const legSwing=Math.sin(a.ph)*7;
+  ctx.lineCap='round';
+  if (a.kind==='fox'){
+    ctx.strokeStyle='#c75b16'; ctx.lineWidth=5;
+    for (const lx of [-11,11]){ ctx.beginPath(); ctx.moveTo(lx,4); ctx.lineTo(lx+legSwing*(lx<0?1:-1),13); ctx.stroke(); }
+    ctx.fillStyle='#e8741e';
+    ctx.beginPath(); ctx.ellipse(0,-2,19,10,0,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#fff3e6';
+    ctx.beginPath(); ctx.ellipse(4,2,13,6,0,0,Math.PI*2); ctx.fill();
+    // 大きなしっぽ（先が白い）
+    ctx.fillStyle='#e8741e';
+    ctx.beginPath(); ctx.ellipse(-24,-4,13,7,-0.5,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#fff';
+    ctx.beginPath(); ctx.ellipse(-33,-8,6,4.5,-0.5,0,Math.PI*2); ctx.fill();
+    // 頭と耳
+    ctx.fillStyle='#e8741e';
+    ctx.beginPath(); ctx.arc(19,-9,8.5,0,Math.PI*2); ctx.fill();
+    for (const ex of [14,21]){ ctx.beginPath(); ctx.moveTo(ex,-15); ctx.lineTo(ex+2,-24); ctx.lineTo(ex+6,-15); ctx.closePath(); ctx.fill(); }
+    ctx.fillStyle='#fff3e6';
+    ctx.beginPath(); ctx.ellipse(24,-5,6,4.5,0,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#222'; ctx.beginPath(); ctx.arc(29,-7,2,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(20,-11,1.7,0,Math.PI*2); ctx.fill();
+  } else if (a.kind==='rabbit'){
+    ctx.fillStyle='#e8e4de';
+    ctx.beginPath(); ctx.ellipse(0,-2,14,9.5,0,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(-14,-4,5,0,Math.PI*2); ctx.fill(); // しっぽ
+    ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(-15,-5,3.6,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#e8e4de';
+    ctx.beginPath(); ctx.arc(13,-9,7.5,0,Math.PI*2); ctx.fill();
+    for (const ex of [9,15]){ // 長い耳
+      ctx.save(); ctx.translate(ex,-15); ctx.rotate(-0.35);
+      ctx.fillStyle='#e8e4de'; ctx.beginPath(); ctx.ellipse(0,-9,3.2,10,0,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#f4b8c8'; ctx.beginPath(); ctx.ellipse(0,-9,1.6,7,0,0,Math.PI*2); ctx.fill();
+      ctx.restore();
+    }
+    ctx.strokeStyle='#d8d2ca'; ctx.lineWidth=5;
+    ctx.beginPath(); ctx.moveTo(-8,5); ctx.lineTo(-14,12); ctx.moveTo(9,5); ctx.lineTo(15,11); ctx.stroke();
+    ctx.fillStyle='#222'; ctx.beginPath(); ctx.arc(15,-11,1.7,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#f08cae'; ctx.beginPath(); ctx.arc(20,-8,1.8,0,Math.PI*2); ctx.fill();
+  } else if (a.kind==='deer'){
+    ctx.strokeStyle='#8a5a33'; ctx.lineWidth=4.5;
+    for (const lx of [-13,13]){ ctx.beginPath(); ctx.moveTo(lx,4); ctx.lineTo(lx+legSwing*(lx<0?1:-1),17); ctx.stroke(); }
+    ctx.fillStyle='#a06a3b';
+    ctx.beginPath(); ctx.ellipse(0,-4,21,11,0,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,.75)';
+    for (const [sx,sy] of [[-10,-7],[-2,-2],[6,-8],[11,-3],[-6,-11]])
+      { ctx.beginPath(); ctx.arc(sx,sy,2.2,0,Math.PI*2); ctx.fill(); }
+    // 首と頭
+    ctx.strokeStyle='#a06a3b'; ctx.lineWidth=9;
+    ctx.beginPath(); ctx.moveTo(16,-8); ctx.lineTo(25,-20); ctx.stroke();
+    ctx.fillStyle='#a06a3b';
+    ctx.beginPath(); ctx.ellipse(29,-22,8,6,0.4,0,Math.PI*2); ctx.fill();
+    // 角
+    ctx.strokeStyle='#6e4a26'; ctx.lineWidth=2.6;
+    for (const bx of [24,29]){
+      ctx.beginPath(); ctx.moveTo(bx,-27); ctx.quadraticCurveTo(bx-2,-38,bx-6,-43);
+      ctx.moveTo(bx-2,-34); ctx.lineTo(bx+4,-39);
+      ctx.moveTo(bx-4,-39); ctx.lineTo(bx+2,-44); ctx.stroke();
+    }
+    ctx.fillStyle='#222'; ctx.beginPath(); ctx.arc(35,-20,2,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(29,-24,1.7,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#fff'; ctx.beginPath(); ctx.ellipse(-21,-7,4.5,6,0.4,0,Math.PI*2); ctx.fill();
+  } else { // bear
+    ctx.strokeStyle='#4c3520'; ctx.lineWidth=8;
+    for (const lx of [-13,13]){ ctx.beginPath(); ctx.moveTo(lx,5); ctx.lineTo(lx+legSwing*0.7*(lx<0?1:-1),15); ctx.stroke(); }
+    const bg=ctx.createLinearGradient(0,-20,0,12);
+    bg.addColorStop(0,'#6b4a2c'); bg.addColorStop(1,'#4c3520');
+    ctx.fillStyle=bg;
+    ctx.beginPath(); ctx.ellipse(0,-4,23,14,0,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(21,-12,10.5,0,Math.PI*2); ctx.fill();
+    for (const ex of [14,24]){ ctx.beginPath(); ctx.arc(ex,-21,4.6,0,Math.PI*2); ctx.fill(); }
+    ctx.fillStyle='#a87f52';
+    ctx.beginPath(); ctx.ellipse(28,-8,7,5.5,0,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#222'; ctx.beginPath(); ctx.arc(33,-10,2.4,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(22,-15,1.9,0,Math.PI*2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawSkier(){
+  const x=S.x*W, y=0.80*H;
+  const lean = Math.max(-0.5, Math.min(0.5, S.vx*0.35));
+  ctx.save(); ctx.translate(x,y); ctx.rotate(lean);
+  if (S.over) ctx.rotate(1.2);
+  // スキー板
+  ctx.strokeStyle='#e23b3b'; ctx.lineWidth=4; ctx.lineCap='round';
+  for (const off of [-7,7]) {
+    ctx.beginPath(); ctx.moveTo(off,-16); ctx.lineTo(off,20);
+    ctx.quadraticCurveTo(off,26,off+ (off<0?-3:3),24); ctx.stroke();
+  }
+  // 脚・体
+  ctx.strokeStyle='#16456e'; ctx.lineWidth=6;
+  ctx.beginPath(); ctx.moveTo(-6,12); ctx.lineTo(-3,-4); ctx.moveTo(6,12); ctx.lineTo(3,-4); ctx.stroke();
+  ctx.strokeStyle='#ff8c1a'; ctx.lineWidth=9;
+  ctx.beginPath(); ctx.moveTo(0,-4); ctx.lineTo(0,-20); ctx.stroke();
+  // 腕とストック
+  ctx.lineWidth=4; ctx.strokeStyle='#ff8c1a';
+  ctx.beginPath(); ctx.moveTo(0,-17); ctx.lineTo(-13,-6); ctx.moveTo(0,-17); ctx.lineTo(13,-6); ctx.stroke();
+  ctx.strokeStyle='#555'; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.moveTo(-13,-6); ctx.lineTo(-17,14); ctx.moveTo(13,-6); ctx.lineTo(17,14); ctx.stroke();
+  // 頭と帽子
+  ctx.fillStyle='#ffd9b3'; ctx.beginPath(); ctx.arc(0,-28,8,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='#1e6fd9'; ctx.beginPath(); ctx.arc(0,-30,8.5,Math.PI,0); ctx.fill();
+  ctx.fillRect(-9,-31,18,3.5);
+  ctx.restore();
+  // 雪煙
+  if (S.running && Math.abs(S.vx)>0.25) {
+    ctx.fillStyle='rgba(255,255,255,.8)';
+    for (let i=0;i<5;i++){
+      ctx.beginPath();
+      ctx.arc(x - Math.sign(S.vx)*(10+Math.random()*14), y+14+Math.random()*8, 2.5+Math.random()*3.5, 0, Math.PI*2);
+      ctx.fill();
+    }
+  }
+}
+
+function draw() {
+  ctx.clearRect(0,0,W,H);
+  ctx.save();
+  if (S.shake>0) { ctx.translate((Math.random()-.5)*S.shake,(Math.random()-.5)*S.shake); S.shake*=0.85; if(S.shake<0.4)S.shake=0; }
+  // 雪面の陰影（流れる帯）
+  for (let i=0;i<6;i++){
+    const by=((i*0.21 + (S.dist*0.004)%0.21))%1.25-0.12;
+    const grd=ctx.createLinearGradient(0,by*H,0,(by+0.13)*H);
+    grd.addColorStop(0,'rgba(150,195,235,0)');
+    grd.addColorStop(.5,'rgba(150,195,235,.13)');
+    grd.addColorStop(1,'rgba(150,195,235,0)');
+    ctx.fillStyle=grd; ctx.fillRect(0,by*H,W,0.13*H);
+  }
+  // コース脇のライン
+  ctx.strokeStyle='rgba(30,111,217,.35)'; ctx.lineWidth=3; ctx.setLineDash([16,14]);
+  ctx.lineDashOffset = -(S.dist*2 % 30);
+  for (const lx of [0.035,0.965]) { ctx.beginPath(); ctx.moveTo(lx*W,0); ctx.lineTo(lx*W,H); ctx.stroke(); }
+  ctx.setLineDash([]);
+  // シュプール
+  ctx.strokeStyle='rgba(120,170,220,.55)'; ctx.lineWidth=2.5;
+  for (const off of [-6,6]) {
+    ctx.beginPath();
+    S.tracks.forEach((tr,i)=>{ const px=tr.x*W+off, py=tr.y*H+18; i?ctx.lineTo(px,py):ctx.moveTo(px,py); });
+    ctx.stroke();
+  }
+  for (const g of S.gateList) drawGate(g);
+  const sorted=[...S.obstacles].sort((a,b)=>a.y-b.y);
+  for (const o of sorted) {
+    if (o.kind==='tree') drawTree(o.x*W,o.y*H,o.s); else drawRock(o.x*W,o.y*H,o.s);
+  }
+  for (const a of S.animals) drawAnimal(a);
+  drawSkier();
+  // 降る雪
+  ctx.fillStyle='rgba(255,255,255,.95)';
+  for (const f of S.snow) { ctx.beginPath(); ctx.arc(f.x*W,f.y*H,f.r,0,Math.PI*2); ctx.fill(); }
+  ctx.restore();
+
+  if (!S.running && !S.over) {
+    ctx.fillStyle='rgba(13,43,69,.55)'; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='#fff'; ctx.textAlign='center';
+    ctx.font='800 30px sans-serif'; ctx.fillText('大回転スキー', W/2, H*0.42);
+    ctx.font='16px sans-serif';
+    ctx.fillText('木と岩をよけて、旗門を通ろう', W/2, H*0.42+36);
+    ctx.fillText('下のスタートを押してね', W/2, H*0.42+64);
+  }
+}
+
+function loop(ts) {
+  const dt = Math.min(0.05, (ts - S.last)/1000 || 0.016);
+  S.last = ts;
+  update(dt); draw();
+  requestAnimationFrame(loop);
+}
+
+// 操作
+function pointerX(e){ const r=cv.getBoundingClientRect(); return (e.clientX-r.left)/r.width; }
+cv.addEventListener('pointerdown', e=>{ S.targetX=pointerX(e); cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointermove', e=>{ if (S.targetX!==null) S.targetX=pointerX(e); });
+cv.addEventListener('pointerup', ()=>{ S.targetX=null; });
+cv.addEventListener('pointercancel', ()=>{ S.targetX=null; });
+window.addEventListener('keydown', e=>{ S.keys[e.key]=true; if(e.key.startsWith('Arrow')) e.preventDefault(); });
+window.addEventListener('keyup', e=>{ S.keys[e.key]=false; });
+startBtn.addEventListener('click', start);
+
+
+// ===== 音楽（WebAudio生成・ノイズ系の音は使わない）=====
+const Music = {
+  ctx:null, on:true, timer:null, step:0, nextTime:0,
+  // 明るいアルペン風メロディ（Cメジャー、8分音符64ステップ）
+  melody:[72,76,79,76, 81,79,76,74, 72,76,79,84, 79,76,74,72,
+          74,77,81,77, 79,76,74,71, 72,76,79,76, 74,71,67,71,
+          72,76,79,76, 81,79,76,74, 72,76,79,84, 86,84,79,76,
+          77,81,84,81, 79,76,74,71, 72,74,76,79, 76,74,72,0],
+  bass:[48,55,52,55, 53,57,52,55, 48,55,52,55, 43,50,47,50,
+        53,57,53,57, 48,55,43,50, 48,55,52,55, 43,50,43,50,
+        48,55,52,55, 53,57,52,55, 48,55,52,55, 53,57,55,59,
+        53,57,53,57, 48,55,43,50, 48,55,52,55, 48,0,48,0],
+  ensure(){
+    if (!this.ctx) this.ctx = new (window.AudioContext||window.webkitAudioContext)();
+    if (this.ctx.state==='suspended') this.ctx.resume();
+  },
+  note(midi, t, dur, type, vol){
+    if (!midi) return;
+    const f = 440*Math.pow(2,(midi-69)/12);
+    const o=this.ctx.createOscillator(), g=this.ctx.createGain();
+    o.type=type; o.frequency.value=f;
+    g.gain.setValueAtTime(0,t);
+    g.gain.linearRampToValueAtTime(vol,t+0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    o.connect(g).connect(this.ctx.destination);
+    o.start(t); o.stop(t+dur+0.05);
+  },
+  tempo(){ return 116 + Math.min(44, S.dist/28); }, // 進むほど速く
+  schedule(){
+    if (!this.on || !S.running) return;
+    const spb = 60/this.tempo()/2; // 8分音符
+    while (this.nextTime < this.ctx.currentTime + 0.18) {
+      const i = this.step % 64;
+      const t = Math.max(this.nextTime, this.ctx.currentTime+0.02);
+      this.note(this.melody[i], t, spb*1.7, 'triangle', 0.16);
+      if (i%2===0) this.note(this.bass[i], t, spb*2.6, 'sine', 0.20);
+      // 拍の頭にやわらかいキック代わりの低音
+      if (i%8===0) this.note(36, t, 0.16, 'sine', 0.22);
+      this.step++; this.nextTime = t + spb;
+    }
+  },
+  start(){
+    if (!this.on) return;
+    this.ensure();
+    this.step=0; this.nextTime=this.ctx.currentTime+0.06;
+    clearInterval(this.timer);
+    this.timer=setInterval(()=>this.schedule(), 60);
+  },
+  stop(){ clearInterval(this.timer); this.timer=null; },
+  fanfare(){ // 旗門クリアの短いフレーズ
+    if (!this.on || !this.ctx) return;
+    const t0=this.ctx.currentTime+0.02;
+    [79,84,88].forEach((m,i)=>this.note(m,t0+i*0.09,0.28,'triangle',0.15));
+  },
+  crash(){
+    if (!this.on || !this.ctx) return;
+    const t0=this.ctx.currentTime+0.02;
+    [64,60,55].forEach((m,i)=>this.note(m,t0+i*0.16,0.4,'triangle',0.16));
+  }
+};
+document.getElementById('musicBtn').addEventListener('click', e=>{
+  Music.on=!Music.on;
+  e.target.textContent='音楽：'+(Music.on?'ON':'OFF');
+  if (Music.on && S.running) Music.start(); else Music.stop();
+});
+
+
+document.getElementById('copyBtn').addEventListener('click', async e=>{
+  const text = '⛷ 大回転スキーで ' + Math.floor(S.dist) + 'm、ゲート' + S.gates + 'つ通過！ https://itsukiaida.github.io/daikaiten-ski/';
+  try { await navigator.clipboard.writeText(text); e.target.textContent='コピーしたよ'; }
+  catch(_){ e.target.textContent='コピーできませんでした'; }
+  setTimeout(()=>e.target.textContent='結果をコピー', 2000);
+});
+
+resize();
+requestAnimationFrame(loop);
+</script>
+<div style="font-size:11px;opacity:.75;text-align:center;padding:0 12px 8px;">
+  大回転スキー © 相田樹 ／ このゲームは個人情報を収集しません。ベスト記録はお使いのブラウザ内にのみ保存されます。
+</div>
+</body>
+</html>
