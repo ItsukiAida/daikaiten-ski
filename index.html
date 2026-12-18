@@ -40,7 +40,7 @@
   #hud .ver { font-size:12px; opacity:.75; }
   #hud .score { font-size:18px; font-weight:700; text-align:right; }
   #hud .score small { display:block; font-size:11px; font-weight:400; opacity:.8; }
-  #wrap { flex:1; width:100%; max-width:520px; padding:4px 10px 0; display:flex; }
+  #wrap { flex:1; width:100%; max-width:520px; max-height:760px; margin:0 auto; padding:4px 10px 0; display:flex; }
   canvas {
     flex:1; width:100%; border-radius:14px;
     background:linear-gradient(180deg,#eaf4fc 0%,#ffffff 55%,#dceefb 100%);
@@ -51,27 +51,26 @@
     min-height:30px; padding:6px 12px 0; font-size:16px; font-weight:700; text-align:center;
   }
   #controls {
-    width:100%; max-width:520px; padding:4px 16px 44px;
-    display:flex; gap:12px; justify-content:center; align-items:center;
+    width:100%; max-width:560px; padding:4px 12px 44px;
+    display:flex; gap:10px; justify-content:center; align-items:center; flex-wrap:wrap;
   }
   button {
     font-family:inherit; font-size:17px; font-weight:700; color:#0d2b45;
     background:#ffd34d; border:none; border-radius:999px;
-    padding:12px 26px; cursor:pointer; box-shadow:0 4px 0 #c79a1d;
+    padding:11px 20px; cursor:pointer; box-shadow:0 4px 0 #c79a1d; white-space:nowrap; flex:0 0 auto;
   }
   button:active { transform:translateY(3px); box-shadow:0 1px 0 #c79a1d; }
   .hint { font-size:13px; opacity:.85; }
 
   @media (max-width:560px){
-    header{padding:8px 10px 2px;}
-    h1{font-size:19px;white-space:nowrap;}
-    h1 .ver{font-size:11px;}
-    .hud{font-size:19px;white-space:nowrap;}
-    .hud small{font-size:11px;}
-    .controls{gap:8px;padding:4px 8px 2px;flex-wrap:nowrap;}
-    button{font-size:15px;padding:9px 16px;white-space:nowrap;}
+    #hud{padding:8px 10px 2px;}
+    #hud .title{font-size:18px;white-space:nowrap;}
+    #hud .ver{font-size:11px;}
+    #hud .score{font-size:18px;white-space:nowrap;}
+    #controls{gap:8px;padding:4px 8px 44px;}
+    button{font-size:15px;padding:9px 15px;}
     .hint{display:none;}
-    #msg{font-size:15px;min-height:21px;}
+    #msg{font-size:15px;min-height:24px;}
   }
 
   .lvBtn{background:#cfe6f7;box-shadow:0 4px 0 #8fb8d8;font-size:15px;padding:9px 14px;}
@@ -81,7 +80,7 @@
 </head>
 <body>
   <div id="hud">
-    <div><span class="title">⛷ 大回転スキー</span> <span class="ver">v0.22</span> <span class="ver" id="modeLabel"></span></div>
+    <div><span class="title">⛷ 大回転スキー</span> <span class="ver">v0.23</span> <span class="ver" id="modeLabel"></span></div>
     <div class="score"><span id="dist">0</span>m<small>ゲート <span id="gates">0</span> ／ ベスト <span id="best">0</span>m</small></div>
   </div>
   <div id="wrap"><canvas id="cv"></canvas></div>
