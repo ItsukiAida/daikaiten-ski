@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>大回転スキー｜木と岩と動物をよける無料スキーゲーム</title>
-<meta name="description" content="大回転のように旗門をくぐりながら、木・岩・横切る動物をよけて滑る無料ブラウザゲーム。500mごとに障害物が増え、岩は200mごとに増えていきます。PC・スマホ対応、インストール不要で遊べます。">
+<meta name="description" content="大回転のように旗門をくぐりながら、木・岩・横切る動物をよけて滑る無料ブラウザゲーム。初心者・中級・上級の3段階、500mごとに障害物が増えます。PC・スマホ対応、インストール不要で遊べます。">
 <link rel="canonical" href="https://itsukiaida.github.io/daikaiten-ski/">
 <meta name="robots" content="index, follow">
 <meta name="theme-color" content="#0d2b45">
@@ -73,17 +73,26 @@
     .hint{display:none;}
     #msg{font-size:15px;min-height:21px;}
   }
+
+  .lvBtn{background:#cfe6f7;box-shadow:0 4px 0 #8fb8d8;font-size:15px;padding:9px 14px;}
+  .lvBtn.sel{background:#ffd34d;box-shadow:0 4px 0 #d9a41e;}
+  @media (max-width:560px){ .lvBtn{font-size:13px;padding:8px 10px;} }
 </style>
 </head>
 <body>
   <div id="hud">
-    <div><span class="title">⛷ 大回転スキー</span> <span class="ver">v0.17</span> <span class="ver" id="modeLabel"></span></div>
+    <div><span class="title">⛷ 大回転スキー</span> <span class="ver">v0.18</span> <span class="ver" id="modeLabel"></span></div>
     <div class="score"><span id="dist">0</span>m<small>ゲート <span id="gates">0</span> ／ ベスト <span id="best">0</span>m</small></div>
   </div>
   <div id="wrap"><canvas id="cv"></canvas></div>
   <div id="msg">画面をなぞって左右に滑ろう。旗門を通るとボーナス！</div>
   <div id="controls">
     <button id="startBtn">スタート</button>
+    <span id="levelBtns" style="display:inline-flex;gap:6px;">
+      <button class="lvBtn" data-lv="1">初心者</button>
+      <button class="lvBtn" data-lv="2">中級</button>
+      <button class="lvBtn" data-lv="4">上級</button>
+    </span>
     <button id="musicBtn" style="background:#bfe3ff;box-shadow:0 4px 0 #7fb2dd;">音楽：ON</button>
     <span class="hint">ドラッグ／←→キーでもOK</span>
     <button id="copyBtn" style="background:#d7f0d0;box-shadow:0 4px 0 #8fbf82;display:none;">結果をコピー</button>
@@ -118,10 +127,11 @@ const S = {
   running:false, over:false,
   x:0.5, vx:0, targetX:null, keys:{},
   speed:0, dist:0, gates:0, best:+(localStorage.getItem('ski-best')||0),
+  levelMul:+(localStorage.getItem('ski-level')||1),
   obstacles:[], gateList:[], tracks:[], snow:[], animals:[],
   spawnT:0, gateT:0, gateSide:1, t:0, last:0, shake:0, animalT:5, level:0
 };
-bestEl.textContent = S.best;
+bestEl.textContent = +(localStorage.getItem('ski-best-'+S.levelMul)||S.best||0);
 document.getElementById('modeLabel').textContent = IS_PC ? '（PCモード・ゆっくり）' : '（スマホモード）';
 
 for (let i=0;i<70;i++) S.snow.push({x:Math.random(),y:Math.random(),r:1+Math.random()*2.2,v:.02+Math.random()*.05});
@@ -141,12 +151,14 @@ function start() {
   msgEl.textContent='木と岩をよけて、旗門を通ろう！';
   Music.start();
   document.getElementById('copyBtn').style.display='none';
+  paintLevel();
 }
 
 function gameOver(kind) {
   S.running=false; S.over=true; S.shake=14;
   Music.stop(); Music.crash();
   document.getElementById('copyBtn').style.display='';
+  paintLevel();
   const d = Math.floor(S.dist);
   if (d > S.best) { S.best=d; localStorage.setItem('ski-best', d); bestEl.textContent=d; }
   const names={tree:'🌲 木にぶつかった！',rock:'🪨 岩にぶつかった！',
@@ -190,8 +202,8 @@ function update(dt) {
   for (const f of S.snow) { f.y += f.v*dt*3; f.x += Math.sin(S.t*2+f.r*9)*0.0006; if(f.y>1.02){f.y=-0.02;f.x=Math.random();} }
   if (!S.running) return;
 
-  S.speed = Math.min(IS_PC?0.62:0.55, 0.22 + S.dist/(IS_PC?1400:1800)) * SPEED_FACTOR;
-  S.dist += (S.speed / SPEED_FACTOR) * dt * 48;
+  S.speed = Math.min(IS_PC?0.62:0.55, 0.22 + S.dist/(IS_PC?1400:1800)) * SPEED_FACTOR * S.levelMul;
+  S.dist += (S.speed / SPEED_FACTOR / S.levelMul) * dt * 48;
   const lv = Math.floor(S.dist/500);
   if (lv > S.level) {
     S.level = lv;
@@ -217,9 +229,9 @@ function update(dt) {
 
   // 出現
   S.spawnT -= dt;
-  if (S.spawnT<=0) { spawnObstacle(); S.spawnT = Math.max(0.20, (1.0 - S.dist/2200) / (1 + S.level*0.45)) * (0.7+Math.random()*0.7) / SPEED_FACTOR; }
+  if (S.spawnT<=0) { spawnObstacle(); S.spawnT = Math.max(0.20, (1.0 - S.dist/2200) / (1 + S.level*0.45)) * (0.7+Math.random()*0.7) / SPEED_FACTOR / S.levelMul; }
   S.gateT -= dt;
-  if (S.gateT<=0) { spawnGate(); S.gateT = (2.1 + Math.random()*0.7) / SPEED_FACTOR; }
+  if (S.gateT<=0) { spawnGate(); S.gateT = (2.1 + Math.random()*0.7) / SPEED_FACTOR / S.levelMul; }
 
   // 動物が横切る
   S.animalT -= dt;
@@ -229,8 +241,8 @@ function update(dt) {
     const dir=Math.random()<0.5?1:-1;
     const base={fox:0.16,rabbit:0.20,deer:0.13,bear:0.10}[kind];
     S.animals.push({kind:kind, dir:dir, x:dir>0?-0.08:1.08,
-      y:-0.08, vx:dir*base*(0.85+Math.random()*0.4)*SPEED_FACTOR, ph:Math.random()*9});
-    S.animalT = Math.max(2.2, (6+Math.random()*6) / (1 + S.level*0.35)) / SPEED_FACTOR;
+      y:-0.08, vx:dir*base*(0.85+Math.random()*0.4)*SPEED_FACTOR*S.levelMul, ph:Math.random()*9});
+    S.animalT = Math.max(2.2, (6+Math.random()*6) / (1 + S.level*0.35)) / SPEED_FACTOR / S.levelMul;
   }
   const py = 0.80; // プレイヤーの縦位置（割合）
   for (const a of S.animals) {
@@ -625,11 +637,33 @@ document.getElementById('musicBtn').addEventListener('click', e=>{
 });
 
 
+function paintLevel(){
+  document.querySelectorAll('.lvBtn').forEach(b=>{
+    b.classList.toggle('sel', +b.dataset.lv===S.levelMul);
+    b.disabled = S.running;
+    b.style.opacity = S.running ? .45 : 1;
+  });
+  bestEl.textContent = +(localStorage.getItem('ski-best-'+S.levelMul)||0);
+}
+document.querySelectorAll('.lvBtn').forEach(b=>{
+  b.addEventListener('click', ()=>{
+    if (S.running) return;
+    S.levelMul = +b.dataset.lv;
+    localStorage.setItem('ski-level', S.levelMul);
+    paintLevel();
+    const names={1:'初心者',2:'中級（2倍速）',4:'上級（4倍速）'};
+    msgEl.textContent = names[S.levelMul] + ' で滑るよ。スタートを押してね';
+  });
+});
+paintLevel();
+
+
 document.getElementById('copyBtn').addEventListener('click', async e=>{
-  const text = '⛷ 大回転スキーで ' + Math.floor(S.dist) + 'm、ゲート' + S.gates + 'つ通過！ https://itsukiaida.github.io/daikaiten-ski/';
-  try { await navigator.clipboard.writeText(text); e.target.textContent='コピーしたよ'; }
+  const lv={1:'初心者',2:'中級',4:'上級'}[S.levelMul];
+  const text='⛷ 大回転スキー（'+lv+'）で '+Math.floor(S.dist)+'m、ゲート'+S.gates+'つ通過！ https://itsukiaida.github.io/daikaiten-ski/';
+  try{ await navigator.clipboard.writeText(text); e.target.textContent='コピーしたよ'; }
   catch(_){ e.target.textContent='コピーできませんでした'; }
-  setTimeout(()=>e.target.textContent='結果をコピー', 2000);
+  setTimeout(()=>e.target.textContent='結果をコピー',2000);
 });
 
 resize();
