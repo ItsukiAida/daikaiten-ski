@@ -61,11 +61,23 @@
   }
   button:active { transform:translateY(3px); box-shadow:0 1px 0 #c79a1d; }
   .hint { font-size:13px; opacity:.85; }
+
+  @media (max-width:560px){
+    header{padding:8px 10px 2px;}
+    h1{font-size:19px;white-space:nowrap;}
+    h1 .ver{font-size:11px;}
+    .hud{font-size:19px;white-space:nowrap;}
+    .hud small{font-size:11px;}
+    .controls{gap:8px;padding:4px 8px 2px;flex-wrap:nowrap;}
+    button{font-size:15px;padding:9px 16px;white-space:nowrap;}
+    .hint{display:none;}
+    #msg{font-size:15px;min-height:21px;}
+  }
 </style>
 </head>
 <body>
   <div id="hud">
-    <div><span class="title">⛷ 大回転スキー</span> <span class="ver">v0.16</span> <span class="ver" id="modeLabel"></span></div>
+    <div><span class="title">⛷ 大回転スキー</span> <span class="ver">v0.17</span> <span class="ver" id="modeLabel"></span></div>
     <div class="score"><span id="dist">0</span>m<small>ゲート <span id="gates">0</span> ／ ベスト <span id="best">0</span>m</small></div>
   </div>
   <div id="wrap"><canvas id="cv"></canvas></div>
