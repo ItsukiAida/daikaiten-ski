@@ -81,7 +81,7 @@
 </head>
 <body>
   <div id="hud">
-    <div><span class="title">⛷ 大回転スキー</span> <span class="ver">v0.21</span> <span class="ver" id="modeLabel"></span></div>
+    <div><span class="title">⛷ 大回転スキー</span> <span class="ver">v0.22</span> <span class="ver" id="modeLabel"></span></div>
     <div class="score"><span id="dist">0</span>m<small>ゲート <span id="gates">0</span> ／ ベスト <span id="best">0</span>m</small></div>
   </div>
   <div id="wrap"><canvas id="cv"></canvas></div>
@@ -95,7 +95,7 @@
     </span>
     <button id="musicBtn" style="background:#bfe3ff;box-shadow:0 4px 0 #7fb2dd;">音楽：ON</button>
     <span class="hint">ドラッグ／←→キーでもOK</span>
-    <button id="copyBtn" style="background:#d7f0d0;box-shadow:0 4px 0 #8fbf82;display:none;">結果をコピー</button>
+    <button id="copyBtn" style="background:#d7f0d0;box-shadow:0 4px 0 #8fbf82;display:none;">記録をコピー</button>
   </div>
 
 <script>
@@ -687,10 +687,10 @@ paintLevel();
 
 document.getElementById('copyBtn').addEventListener('click', async e=>{
   const lv={1:'初心者',1.5:'中級',2.25:'上級'}[S.levelMul];
-  const text='⛷ 大回転スキー（'+lv+'）で '+Math.floor(S.dist)+'m、ゲート'+S.gates+'つ通過！ https://itsukiaida.github.io/daikaiten-ski/';
+  const text='【大回転スキー記録】'+lv+' '+Math.floor(S.dist)+'m ゲート'+S.gates+'つ\nhttps://itsukiaida.github.io/daikaiten-ski/';
   try{ await navigator.clipboard.writeText(text); e.target.textContent='コピーしたよ'; }
   catch(_){ e.target.textContent='コピーできませんでした'; }
-  setTimeout(()=>e.target.textContent='結果をコピー',2000);
+  setTimeout(()=>e.target.textContent='記録をコピー',2000);
 });
 
 resize();
