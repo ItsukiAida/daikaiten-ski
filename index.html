@@ -81,7 +81,7 @@
 </head>
 <body>
   <div id="hud">
-    <div><span class="title">⛷ 大回転スキー</span> <span class="ver">v0.18</span> <span class="ver" id="modeLabel"></span></div>
+    <div><span class="title">⛷ 大回転スキー</span> <span class="ver">v0.20</span> <span class="ver" id="modeLabel"></span></div>
     <div class="score"><span id="dist">0</span>m<small>ゲート <span id="gates">0</span> ／ ベスト <span id="best">0</span>m</small></div>
   </div>
   <div id="wrap"><canvas id="cv"></canvas></div>
@@ -176,7 +176,8 @@ function spawnObstacle() {
   // 旗門の通り道には障害物を置かない（旗門が画面上部にある間、その幅＋余白を避ける）
   let x = 0.06+Math.random()*0.88;
   for (let tries=0; tries<12; tries++) {
-    const blocked = S.gateList.some(g => g.y < 0.35 && Math.abs(x - g.x) < g.w/2 + 0.09);
+    const blocked = S.gateList.some(g => g.y < 0.35 && Math.abs(x - g.x) < g.w/2 + 0.09)
+      || S.obstacles.some(o => o.y > -0.05 && Math.abs(o.x - x) < 0.16);
     if (!blocked) break;
     x = 0.06+Math.random()*0.88;
   }
@@ -187,6 +188,34 @@ function spawnObstacle() {
     s:0.8+Math.random()*0.5
   });
 }
+
+// 木の並び方：ふつうに2本／横一列（1か所だけ隙間）／斜め一列
+function spawnTreeAt(x,y){
+  if (x<0.04||x>0.96) return;
+  if (S.gateList.some(g => g.y < 0.4 && Math.abs(x - g.x) < g.w/2 + 0.09)) return;
+  S.obstacles.push({x:x, y:y, kind:'tree', s:0.8+Math.random()*0.5});
+}
+function spawnPattern(){
+  const r=Math.random();
+  if (r<0.45){
+    spawnObstacle(); spawnObstacle();
+  } else if (r<0.72){
+    // 横一列に4本、1か所だけ通れる隙間
+    const gap=Math.floor(Math.random()*5);
+    for (let i=0;i<5;i++){
+      if (i===gap) continue;
+      spawnTreeAt(0.12+i*0.19+(Math.random()-0.5)*0.03, -0.08);
+    }
+  } else {
+    // 斜め一列に4本
+    const dir=Math.random()<0.5?1:-1;
+    const x0=dir>0?0.14+Math.random()*0.2:0.66+Math.random()*0.2;
+    for (let i=0;i<4;i++){
+      spawnTreeAt(x0+dir*i*0.17, -0.08-i*0.07);
+    }
+  }
+}
+
 function spawnGate() {
   // 大回転らしく、旗門は左右交互に振る
   S.gateSide *= -1;
@@ -229,7 +258,7 @@ function update(dt) {
 
   // 出現
   S.spawnT -= dt;
-  if (S.spawnT<=0) { spawnObstacle(); S.spawnT = Math.max(0.20, (1.0 - S.dist/2200) / (1 + S.level*0.45)) * (0.7+Math.random()*0.7) / SPEED_FACTOR / S.levelMul; }
+  if (S.spawnT<=0) { spawnPattern(); S.spawnT = Math.max(0.20, (1.0 - S.dist/2200) / (1 + S.level*0.45)) * (0.7+Math.random()*0.7) / SPEED_FACTOR / S.levelMul; }
   S.gateT -= dt;
   if (S.gateT<=0) { spawnGate(); S.gateT = (2.1 + Math.random()*0.7) / SPEED_FACTOR / S.levelMul; }
 
