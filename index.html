@@ -81,7 +81,7 @@
 </head>
 <body>
   <div id="hud">
-    <div><span class="title">⛷ 大回転スキー</span> <span class="ver">v0.20</span> <span class="ver" id="modeLabel"></span></div>
+    <div><span class="title">⛷ 大回転スキー</span> <span class="ver">v0.21</span> <span class="ver" id="modeLabel"></span></div>
     <div class="score"><span id="dist">0</span>m<small>ゲート <span id="gates">0</span> ／ ベスト <span id="best">0</span>m</small></div>
   </div>
   <div id="wrap"><canvas id="cv"></canvas></div>
@@ -90,8 +90,8 @@
     <button id="startBtn">スタート</button>
     <span id="levelBtns" style="display:inline-flex;gap:6px;">
       <button class="lvBtn" data-lv="1">初心者</button>
-      <button class="lvBtn" data-lv="2">中級</button>
-      <button class="lvBtn" data-lv="4">上級</button>
+      <button class="lvBtn" data-lv="1.5">中級</button>
+      <button class="lvBtn" data-lv="2.25">上級</button>
     </span>
     <button id="musicBtn" style="background:#bfe3ff;box-shadow:0 4px 0 #7fb2dd;">音楽：ON</button>
     <span class="hint">ドラッグ／←→キーでもOK</span>
@@ -127,7 +127,7 @@ const S = {
   running:false, over:false,
   x:0.5, vx:0, targetX:null, keys:{},
   speed:0, dist:0, gates:0, best:+(localStorage.getItem('ski-best')||0),
-  levelMul:+(localStorage.getItem('ski-level')||1),
+  levelMul:([1,1.5,2.25].includes(+(localStorage.getItem('ski-level')||1)) ? +(localStorage.getItem('ski-level')||1) : 1),
   obstacles:[], gateList:[], tracks:[], snow:[], animals:[],
   spawnT:0, gateT:0, gateSide:1, t:0, last:0, shake:0, animalT:5, level:0
 };
@@ -189,33 +189,31 @@ function spawnObstacle() {
   });
 }
 
-// 木の並び方：ふつうに2本／横一列（1か所だけ隙間）／斜め一列
+// 木の並び方：300mごとに1本増える（最初は1本、上限5本）
 function spawnTreeAt(x,y){
   if (x<0.04||x>0.96) return;
   if (S.gateList.some(g => g.y < 0.4 && Math.abs(x - g.x) < g.w/2 + 0.09)) return;
   S.obstacles.push({x:x, y:y, kind:'tree', s:0.8+Math.random()*0.5});
 }
 function spawnPattern(){
-  const r=Math.random();
-  if (r<0.45){
-    spawnObstacle(); spawnObstacle();
-  } else if (r<0.72){
-    // 横一列に4本、1か所だけ通れる隙間
-    const gap=Math.floor(Math.random()*5);
-    for (let i=0;i<5;i++){
+  const n = Math.min(5, 1 + Math.floor(S.dist/300));
+  const r = Math.random();
+  if (n>=3 && r<0.3){
+    // 横一列、1か所だけ通れる隙間
+    const slots=n+1, gap=Math.floor(Math.random()*slots);
+    for (let i=0;i<slots;i++){
       if (i===gap) continue;
-      spawnTreeAt(0.12+i*0.19+(Math.random()-0.5)*0.03, -0.08);
+      spawnTreeAt(0.10+i*(0.80/(slots-1))+(Math.random()-0.5)*0.03, -0.08);
     }
-  } else {
-    // 斜め一列に4本
+  } else if (n>=3 && r<0.55){
+    // 斜め一列
     const dir=Math.random()<0.5?1:-1;
-    const x0=dir>0?0.14+Math.random()*0.2:0.66+Math.random()*0.2;
-    for (let i=0;i<4;i++){
-      spawnTreeAt(x0+dir*i*0.17, -0.08-i*0.07);
-    }
+    const x0=dir>0?0.14+Math.random()*0.15:0.71+Math.random()*0.15;
+    for (let i=0;i<n;i++) spawnTreeAt(x0+dir*i*0.16, -0.08-i*0.07);
+  } else {
+    for (let i=0;i<n;i++) spawnObstacle();
   }
 }
-
 function spawnGate() {
   // 大回転らしく、旗門は左右交互に振る
   S.gateSide *= -1;
@@ -680,7 +678,7 @@ document.querySelectorAll('.lvBtn').forEach(b=>{
     S.levelMul = +b.dataset.lv;
     localStorage.setItem('ski-level', S.levelMul);
     paintLevel();
-    const names={1:'初心者',2:'中級（2倍速）',4:'上級（4倍速）'};
+    const names={1:'初心者',1.5:'中級（1.5倍速）',2.25:'上級（2.25倍速）'};
     msgEl.textContent = names[S.levelMul] + ' で滑るよ。スタートを押してね';
   });
 });
@@ -688,7 +686,7 @@ paintLevel();
 
 
 document.getElementById('copyBtn').addEventListener('click', async e=>{
-  const lv={1:'初心者',2:'中級',4:'上級'}[S.levelMul];
+  const lv={1:'初心者',1.5:'中級',2.25:'上級'}[S.levelMul];
   const text='⛷ 大回転スキー（'+lv+'）で '+Math.floor(S.dist)+'m、ゲート'+S.gates+'つ通過！ https://itsukiaida.github.io/daikaiten-ski/';
   try{ await navigator.clipboard.writeText(text); e.target.textContent='コピーしたよ'; }
   catch(_){ e.target.textContent='コピーできませんでした'; }
