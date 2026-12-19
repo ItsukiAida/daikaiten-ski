@@ -80,7 +80,7 @@
 </head>
 <body>
   <div id="hud">
-    <div><span class="title">⛷ 大回転スキー</span> <span class="ver">v0.29</span> <span class="ver" id="modeLabel"></span></div>
+    <div><span class="title">⛷ 大回転スキー</span> <span class="ver">v0.30</span> <span class="ver" id="modeLabel"></span></div>
     <div class="score"><span id="dist">0</span>m<small>ゲート <span id="gates">0</span> ／ ベスト <span id="best">0</span>m</small></div>
   </div>
   <div id="wrap"><canvas id="cv"></canvas></div>
@@ -686,7 +686,9 @@ paintLevel();
 
 document.getElementById('copyBtn').addEventListener('click', async e=>{
   const lv={1:'初心者',1.25:'中級',1.5:'上級'}[S.levelMul];
-  const text='【大回転スキー記録】'+lv+' '+Math.floor(S.dist)+'m ゲート'+S.gates+'つ\nhttps://itsukiaida.github.io/daikaiten-ski/';
+  const now=new Date(), pad=n=>String(n).padStart(2,'0');
+  const when=now.getFullYear()+'/'+pad(now.getMonth()+1)+'/'+pad(now.getDate())+' '+pad(now.getHours())+':'+pad(now.getMinutes());
+  const text='【大回転スキー記録】'+lv+' '+Math.floor(S.dist)+'m ゲート'+S.gates+'つ（'+when+'）\nhttps://itsukiaida.github.io/daikaiten-ski/';
   let ok=false;
   try{ await navigator.clipboard.writeText(text); ok=true; }catch(_){}
   if(!ok){
