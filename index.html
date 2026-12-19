@@ -80,7 +80,7 @@
 </head>
 <body>
   <div id="hud">
-    <div><span class="title">⛷ 大回転スキー</span> <span class="ver">v0.23</span> <span class="ver" id="modeLabel"></span></div>
+    <div><span class="title">⛷ 大回転スキー</span> <span class="ver">v0.24</span> <span class="ver" id="modeLabel"></span></div>
     <div class="score"><span id="dist">0</span>m<small>ゲート <span id="gates">0</span> ／ ベスト <span id="best">0</span>m</small></div>
   </div>
   <div id="wrap"><canvas id="cv"></canvas></div>
@@ -89,8 +89,8 @@
     <button id="startBtn">スタート</button>
     <span id="levelBtns" style="display:inline-flex;gap:6px;">
       <button class="lvBtn" data-lv="1">初心者</button>
-      <button class="lvBtn" data-lv="1.5">中級</button>
-      <button class="lvBtn" data-lv="2.25">上級</button>
+      <button class="lvBtn" data-lv="1.25">中級</button>
+      <button class="lvBtn" data-lv="1.5">上級</button>
     </span>
     <button id="musicBtn" style="background:#bfe3ff;box-shadow:0 4px 0 #7fb2dd;">音楽：ON</button>
     <span class="hint">ドラッグ／←→キーでもOK</span>
@@ -126,7 +126,7 @@ const S = {
   running:false, over:false,
   x:0.5, vx:0, targetX:null, keys:{},
   speed:0, dist:0, gates:0, best:+(localStorage.getItem('ski-best')||0),
-  levelMul:([1,1.5,2.25].includes(+(localStorage.getItem('ski-level')||1)) ? +(localStorage.getItem('ski-level')||1) : 1),
+  levelMul:([1,1.25,1.5].includes(+(localStorage.getItem('ski-level')||1)) ? +(localStorage.getItem('ski-level')||1) : 1),
   obstacles:[], gateList:[], tracks:[], snow:[], animals:[],
   spawnT:0, gateT:0, gateSide:1, t:0, last:0, shake:0, animalT:5, level:0
 };
@@ -677,7 +677,7 @@ document.querySelectorAll('.lvBtn').forEach(b=>{
     S.levelMul = +b.dataset.lv;
     localStorage.setItem('ski-level', S.levelMul);
     paintLevel();
-    const names={1:'初心者',1.5:'中級（1.5倍速）',2.25:'上級（2.25倍速）'};
+    const names={1:'初心者',1.25:'中級（1.25倍速）',1.5:'上級（1.5倍速）'};
     msgEl.textContent = names[S.levelMul] + ' で滑るよ。スタートを押してね';
   });
 });
@@ -685,7 +685,7 @@ paintLevel();
 
 
 document.getElementById('copyBtn').addEventListener('click', async e=>{
-  const lv={1:'初心者',1.5:'中級',2.25:'上級'}[S.levelMul];
+  const lv={1:'初心者',1.25:'中級',1.5:'上級'}[S.levelMul];
   const text='【大回転スキー記録】'+lv+' '+Math.floor(S.dist)+'m ゲート'+S.gates+'つ\nhttps://itsukiaida.github.io/daikaiten-ski/';
   try{ await navigator.clipboard.writeText(text); e.target.textContent='コピーしたよ'; }
   catch(_){ e.target.textContent='コピーできませんでした'; }
