@@ -40,7 +40,7 @@
   #hud .ver { font-size:12px; opacity:.75; }
   #hud .score { font-size:18px; font-weight:700; text-align:right; }
   #hud .score small { display:block; font-size:11px; font-weight:400; opacity:.8; }
-  #wrap { flex:1; width:100%; max-width:520px; max-height:760px; margin:0 auto; padding:4px 10px 0; display:flex; }
+  #wrap { flex:1; width:100%; max-width:520px; max-height:min(760px, calc(100dvh - 285px)); margin:0 auto; padding:4px 10px 0; display:flex; }
   canvas {
     flex:1; width:100%; border-radius:14px;
     background:linear-gradient(180deg,#eaf4fc 0%,#ffffff 55%,#dceefb 100%);
@@ -80,7 +80,7 @@
 </head>
 <body>
   <div id="hud">
-    <div><span class="title">⛷ 大回転スキー</span> <span class="ver">v0.27</span> <span class="ver" id="modeLabel"></span></div>
+    <div><span class="title">⛷ 大回転スキー</span> <span class="ver">v0.28</span> <span class="ver" id="modeLabel"></span></div>
     <div class="score"><span id="dist">0</span>m<small>ゲート <span id="gates">0</span> ／ ベスト <span id="best">0</span>m</small></div>
   </div>
   <div id="wrap"><canvas id="cv"></canvas></div>
